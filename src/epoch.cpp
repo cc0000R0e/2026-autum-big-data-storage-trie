@@ -47,9 +47,29 @@ auto EpochManager::TryAdvanceEpoch() -> bool {
 }
 
 auto EpochManager::TryReclaim() -> std::size_t {
-  // TODO(Task 3): 尝试推进一次，再筛选 global_epoch - retired_epoch >= 2 的条目。
-  // 推进失败也要检查已有安全条目；在锁内移出，锁外执行回调，返回本次回收数量。
-  throw NotImplementedException("EpochManager::TryReclaim is not implemented.");
+  TryAdvanceEpoch();
+  std::vector<Retired> ready;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    // 先分配空间，再移动回调，避免分配失败丢失退休条目。
+    ready.reserve(retired_.size());
+    std::size_t remaining = 0;
+    for (std::size_t i = 0; i < retired_.size(); ++i) {
+      if (epoch_ - retired_[i].epoch >= 2) {
+        ready.push_back(std::move(retired_[i]));
+      } else {
+        if (remaining != i) {
+          retired_[remaining] = std::move(retired_[i]);
+        }
+        ++remaining;
+      }
+    }
+    retired_.resize(remaining);
+  }
+  for (auto &entry : ready) {
+    entry.reclaim();
+  }
+  return ready.size();
 }
 
 }  // namespace trie
