@@ -28,8 +28,8 @@ void EpochManager::Exit(std::thread::id thread_id) noexcept {
 }
 
 void EpochManager::Retire(std::function<void()> reclaim) {
-  // TODO(Task 3): 在锁内保存当前 epoch 与回调；不推进 epoch，不执行回调。
-  throw NotImplementedException("EpochManager::Retire is not implemented.");
+  std::lock_guard<std::mutex> lock(mutex_);
+  retired_.push_back(Retired{epoch_, std::move(reclaim)});
 }
 
 auto EpochManager::TryAdvanceEpoch() -> bool {
