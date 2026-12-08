@@ -67,9 +67,15 @@ auto CasTrieStore::Get(std::string_view key) -> std::optional<ValueGuard<T>> {
 
 template <class T>
 void CasTrieStore::Put(std::string_view key, T value) {
-  // TODO(Task 2B): 准备一次值对象，用 CAS 发布候选版本；冲突后基于最新快照重建并重试。
-  // 不可复制值只能从输入中移动一次，重试时复用同一个共享值对象。
-  throw NotImplementedException("CasTrieStore::Put is not implemented.");
+  auto expected = std::atomic_load(&root_);
+  auto shared_value = std::make_shared<T>(std::move(value));
+  for (;;) {
+    auto updated = Trie(expected).Put<T>(key, shared_value);
+    if (std::atomic_compare_exchange_weak(&root_, &expected, updated.GetRoot())) {
+      return;
+    }
+    // 失败时 expected 已更新；重建路径，但复用同一个值对象。
+  }
 }
 
 void CasTrieStore::Remove(std::string_view key) {
