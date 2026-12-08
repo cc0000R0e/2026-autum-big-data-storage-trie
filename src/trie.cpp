@@ -13,8 +13,21 @@ namespace trie {
 
 template <class T>
 auto Trie::Get(std::string_view key) const -> const T * {
-  // TODO(Task 1): 沿 key 查找节点并检查值类型；不存在或类型不匹配时返回 nullptr。
-  throw NotImplementedException("Trie::Get is not implemented.");
+  const auto *node = root_.get();
+  if (node == nullptr) {
+    return nullptr;
+  }
+
+  for (const char ch : key) {
+    const auto it = node->children_.find(ch);
+    if (it == node->children_.end()) {
+      return nullptr;
+    }
+    node = it->second.get();
+  }
+
+  const auto *value_node = dynamic_cast<const TrieNodeWithValue<T> *>(node);
+  return value_node == nullptr ? nullptr : value_node->value_.get();
 }
 
 template <class T>
