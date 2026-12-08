@@ -42,8 +42,17 @@ void TrieStore::Put(std::string_view key, T value) {
 }
 
 void TrieStore::Remove(std::string_view key) {
-  // TODO(Task 2A): 按与 Put 一致的锁顺序取得快照、删除键并发布新版本。
-  throw NotImplementedException("TrieStore::Remove is not implemented.");
+  std::lock_guard<std::mutex> write_lock(write_lock_);
+  Trie snapshot;
+  {
+    std::lock_guard<std::mutex> lock(root_lock_);
+    snapshot = root_;
+  }
+  auto updated = snapshot.Remove(key);
+  {
+    std::lock_guard<std::mutex> lock(root_lock_);
+    root_ = std::move(updated);
+  }
 }
 
 template <class T>
