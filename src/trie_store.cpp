@@ -14,8 +14,16 @@ namespace trie {
 
 template <class T>
 auto TrieStore::Get(std::string_view key) -> std::optional<ValueGuard<T>> {
-  // TODO(Task 2A): 在根锁内取得快照，解锁后查询，用 ValueGuard 保护成功读取的值。
-  throw NotImplementedException("TrieStore::Get is not implemented.");
+  Trie snapshot;
+  {
+    std::lock_guard<std::mutex> lock(root_lock_);
+    snapshot = root_;
+  }
+  const auto *value = snapshot.Get<T>(key);
+  if (value == nullptr) {
+    return std::nullopt;
+  }
+  return ValueGuard<T>(std::move(snapshot), *value);
 }
 
 template <class T>
