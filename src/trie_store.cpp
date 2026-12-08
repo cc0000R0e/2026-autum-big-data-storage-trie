@@ -79,8 +79,13 @@ void CasTrieStore::Put(std::string_view key, T value) {
 }
 
 void CasTrieStore::Remove(std::string_view key) {
-  // TODO(Task 2B): 构造删除结果并用 CAS 发布；失败后基于最新快照重新删除。
-  throw NotImplementedException("CasTrieStore::Remove is not implemented.");
+  auto expected = std::atomic_load(&root_);
+  for (;;) {
+    auto updated = Trie(expected).Remove(key);
+    if (std::atomic_compare_exchange_weak(&root_, &expected, updated.GetRoot())) {
+      return;
+    }
+  }
 }
 
 template auto TrieStore::Get(std::string_view key) -> std::optional<ValueGuard<uint32_t>>;
