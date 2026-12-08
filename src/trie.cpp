@@ -58,8 +58,37 @@ auto Trie::Put(std::string_view key, std::shared_ptr<T> value) const -> Trie {
 }
 
 auto Trie::Remove(std::string_view key) const -> Trie {
-  // TODO(Task 1): 删除目标值并剪枝；保留前缀、子键以及旧快照。
-  throw NotImplementedException("Trie::Remove is not implemented.");
+  std::vector<const TrieNode *> path;
+  const auto *node = root_.get();
+  if (node == nullptr) {
+    return *this;
+  }
+  for (const char ch : key) {
+    const auto it = node->children_.find(ch);
+    if (it == node->children_.end()) {
+      return *this;
+    }
+    path.push_back(node);
+    node = it->second.get();
+  }
+  if (!node->is_value_node_) {
+    return *this;
+  }
+
+  std::shared_ptr<const TrieNode> updated;
+  if (!node->children_.empty()) {
+    updated = std::make_shared<TrieNode>(node->children_);
+  }
+  for (std::size_t i = key.size(); i > 0; --i) {
+    auto parent = path[i - 1]->Clone();
+    if (updated != nullptr) {
+      parent->children_[key[i - 1]] = std::move(updated);
+    } else {
+      parent->children_.erase(key[i - 1]);
+    }
+    updated = parent->is_value_node_ || !parent->children_.empty() ? std::move(parent) : nullptr;
+  }
+  return Trie(std::move(updated));
 }
 
 // for test
