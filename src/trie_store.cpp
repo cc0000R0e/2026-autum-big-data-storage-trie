@@ -28,8 +28,17 @@ auto TrieStore::Get(std::string_view key) -> std::optional<ValueGuard<T>> {
 
 template <class T>
 void TrieStore::Put(std::string_view key, T value) {
-  // TODO(Task 2A): 用写锁串行化更新，在根锁外构造新 Trie，再持根锁发布。
-  throw NotImplementedException("TrieStore::Put is not implemented.");
+  std::lock_guard<std::mutex> write_lock(write_lock_);
+  Trie snapshot;
+  {
+    std::lock_guard<std::mutex> lock(root_lock_);
+    snapshot = root_;
+  }
+  auto updated = snapshot.Put<T>(key, std::move(value));
+  {
+    std::lock_guard<std::mutex> lock(root_lock_);
+    root_ = std::move(updated);
+  }
 }
 
 void TrieStore::Remove(std::string_view key) {
