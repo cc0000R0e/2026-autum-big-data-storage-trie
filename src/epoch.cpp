@@ -17,9 +17,14 @@ auto EpochManager::Enter() -> Guard {
 }
 
 void EpochManager::Exit(std::thread::id thread_id) noexcept {
-  // TODO(Task 3): 在锁内减少对应线程的嵌套深度，最后一个 Guard 退出时删除登记。
-  // 此函数为 noexcept；完成实现后删除下面的占位语句。
-  std::terminate();
+  std::lock_guard<std::mutex> lock(mutex_);
+  const auto it = participants_.find(thread_id);
+  if (it == participants_.end()) {
+    std::terminate();
+  }
+  if (--it->second.depth == 0) {
+    participants_.erase(it);
+  }
 }
 
 void EpochManager::Retire(std::function<void()> reclaim) {
