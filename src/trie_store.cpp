@@ -57,8 +57,12 @@ void TrieStore::Remove(std::string_view key) {
 
 template <class T>
 auto CasTrieStore::Get(std::string_view key) -> std::optional<ValueGuard<T>> {
-  // TODO(Task 2B): 原子取得根快照，在快照上查询并返回保护结果的 ValueGuard。
-  throw NotImplementedException("CasTrieStore::Get is not implemented.");
+  Trie snapshot(std::atomic_load(&root_));
+  const auto *value = snapshot.Get<T>(key);
+  if (value == nullptr) {
+    return std::nullopt;
+  }
+  return ValueGuard<T>(std::move(snapshot), *value);
 }
 
 template <class T>
