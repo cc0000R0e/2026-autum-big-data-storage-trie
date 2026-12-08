@@ -9,9 +9,11 @@
 namespace trie {
 
 auto EpochManager::Enter() -> Guard {
-  // TODO(Task 3): 最外层 Pin 时登记当前线程和 epoch；嵌套进入只增加深度，不刷新 local_epoch。
-  // 登记完成后返回 Guard，调用者随后才能加载共享根。
-  throw NotImplementedException("EpochManager::Enter is not implemented.");
+  const auto thread_id = std::this_thread::get_id();
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto result = participants_.try_emplace(thread_id, Participant{epoch_, 0});
+  ++result.first->second.depth;
+  return Guard(this, thread_id);
 }
 
 void EpochManager::Exit(std::thread::id thread_id) noexcept {
