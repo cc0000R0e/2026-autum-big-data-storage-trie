@@ -33,9 +33,17 @@ void EpochManager::Retire(std::function<void()> reclaim) {
 }
 
 auto EpochManager::TryAdvanceEpoch() -> bool {
-  // TODO(Task 3): 所有活跃线程的 local_epoch 都等于当前 epoch 时，推进一轮并返回 true。
-  // 无活跃线程时允许推进；存在旧 epoch 读者或计数已到上限时返回 false。
-  throw NotImplementedException("EpochManager::TryAdvanceEpoch is not implemented.");
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (epoch_ == std::numeric_limits<uint64_t>::max()) {
+    return false;
+  }
+  for (const auto &entry : participants_) {
+    if (entry.second.local_epoch != epoch_) {
+      return false;
+    }
+  }
+  ++epoch_;
+  return true;
 }
 
 auto EpochManager::TryReclaim() -> std::size_t {
