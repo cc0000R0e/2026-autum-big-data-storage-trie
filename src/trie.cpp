@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "common/exception.h"
 #include "common/move_blocked.h"
@@ -32,9 +33,28 @@ auto Trie::Get(std::string_view key) const -> const T * {
 
 template <class T>
 auto Trie::Put(std::string_view key, std::shared_ptr<T> value) const -> Trie {
-  // TODO(Task 1): 复制修改路径，共享其余分支；支持空键、覆盖值和保留子键。
-  // value 已包装为 shared_ptr<T>；CAS 重试复用该值对象，每次构造独立的新节点。
-  throw NotImplementedException("Trie::Put is not implemented.");
+  // 记录旧路径；缺失的后缀在回溯时创建，不修改旧版本。
+  std::vector<const TrieNode *> path;
+  path.reserve(key.size());
+  const auto *node = root_.get();
+  for (const char ch : key) {
+    path.push_back(node);
+    if (node != nullptr) {
+      const auto it = node->children_.find(ch);
+      node = it == node->children_.end() ? nullptr : it->second.get();
+    }
+  }
+
+  // 替换终点的值和类型，同时保留其子树；空键直接替换根节点。
+  std::shared_ptr<const TrieNode> updated =
+      node == nullptr ? std::make_shared<TrieNodeWithValue<T>>(std::move(value))
+                      : std::make_shared<TrieNodeWithValue<T>>(node->children_, std::move(value));
+  for (std::size_t i = key.size(); i > 0; --i) {
+    auto parent = path[i - 1] == nullptr ? std::make_shared<TrieNode>() : path[i - 1]->Clone();
+    parent->children_[key[i - 1]] = std::move(updated);
+    updated = std::move(parent);
+  }
+  return Trie(std::move(updated));
 }
 
 auto Trie::Remove(std::string_view key) const -> Trie {
